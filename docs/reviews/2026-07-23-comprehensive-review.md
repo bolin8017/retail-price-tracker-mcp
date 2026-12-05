@@ -1,5 +1,10 @@
 # Comprehensive repo review — 2026-07-23
 
+> **Status (2026-12-05): closed.** All 15 roadmap batches landed in PRs
+> #12–#27, and core-7 in #25. Left open on purpose: db-4 (no migration
+> mechanism until the first schema change needs one) and test-4 (a
+> comment only). Line numbers below refer to commit 058c21e.
+
 Deep review of all subsystems (service/server/CLI, persistence, adapters, OCR,
 tests, CI, docs, packaging). Every finding below was re-verified against the
 cited lines; findings marked `[tested]` were reproduced empirically against a

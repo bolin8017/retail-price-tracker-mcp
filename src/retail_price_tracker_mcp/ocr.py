@@ -78,8 +78,9 @@ class PaddleOCRProvider:
                 from paddleocr import PaddleOCR
             except ImportError as exc:  # pragma: no cover - optional dependency path
                 raise RuntimeError(
-                    "PaddleOCR is not installed. Install OCR extras, "
-                    "e.g. `uv pip install -e '.[ocr]'`."
+                    "PaddleOCR is not installed. Install the `ocr` extra: "
+                    "`uv sync --extra ocr` in a clone, or "
+                    "`retail-price-tracker-mcp[ocr] @ git+<repo>` as the uvx --from spec."
                 ) from exc
             # PaddleOCR 3.x. oneDNN/MKLDNN is disabled because its PIR runtime
             # path raises NotImplementedError on the PP-OCRv6 models on some
