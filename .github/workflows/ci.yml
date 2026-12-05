@@ -5,6 +5,15 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Users install with `uvx --from git+...`, which ignores uv.lock and takes
+  # the newest releases. A weekly run catches an upstream break (as mcp 2.x
+  # was) even when nobody pushes.
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -12,17 +21,44 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12"]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
     env:
       UV_PYTHON: ${{ matrix.python-version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Install dependencies
-        run: uv sync --extra dev
+        run: uv sync --locked --extra dev
       - name: Ruff
         run: uv run ruff check .
       - name: Mypy
         run: uv run mypy
       - name: Pytest
         run: uv run pytest --cov=retail_price_tracker_mcp
+
+  # The lockfile pins one set of versions; pyproject.toml promises a range.
+  # Test both ends of it: the newest releases (what a fresh install gets) and
+  # the declared floors.
+  dependency-range:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - resolution: highest
+            python-version: "3.14"
+          - resolution: lowest-direct
+            python-version: "3.11"
+    env:
+      UV_PYTHON: ${{ matrix.python-version }}
+      UV_RESOLUTION: ${{ matrix.resolution }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Resolve and install
+        run: |
+          uv lock --upgrade
+          uv sync --extra dev
+          uv pip list
+      - name: Pytest
+        run: uv run pytest
