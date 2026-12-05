@@ -1,14 +1,18 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
+from . import __version__
 from .config import default_db_path
 from .db import TrackerDB
-from .service import TrackerService
+from .service import EXPECTED_ERRORS, TrackerService
 
-mcp = FastMCP("retail-price-tracker")
+mcp = MCPServer("retail-price-tracker", version=__version__)
 _service: TrackerService | None = None
 
 
@@ -19,6 +23,17 @@ def _get_service() -> TrackerService:
     if _service is None:
         _service = TrackerService(TrackerDB(default_db_path()))
     return _service
+
+
+@contextmanager
+def _report_expected_errors() -> Iterator[None]:
+    # The SDK shows the model only a ToolError's message; any other exception
+    # is treated as a crash and reduced to a generic "Error executing tool".
+    # Expected failures must reach the model so it can correct the call.
+    try:
+        yield
+    except EXPECTED_ERRORS as exc:
+        raise ToolError(str(exc)) from exc
 
 
 @mcp.tool()
@@ -48,7 +63,8 @@ def add_product(
     For a URL that is already tracked, omitted arguments keep their stored
     values and passed ones replace them.
     """
-    return _get_service().add_product(url, target_price, notify_on_sale, sizes, name)
+    with _report_expected_errors():
+        return _get_service().add_product(url, target_price, notify_on_sale, sizes, name)
 
 
 @mcp.tool()
@@ -63,7 +79,8 @@ def list_products(active_only: bool = True) -> dict[str, Any]:
         active_only: When false, also include products that remove_product
             deactivated.
     """
-    return _get_service().list_products(active_only)
+    with _report_expected_errors():
+        return _get_service().list_products(active_only)
 
 
 @mcp.tool()
@@ -82,7 +99,8 @@ def check_product(product_id: int) -> dict[str, Any]:
     Args:
         product_id: Id from add_product or list_products.
     """
-    return _get_service().check_product(product_id)
+    with _report_expected_errors():
+        return _get_service().check_product(product_id)
 
 
 @mcp.tool()
@@ -95,7 +113,8 @@ def check_all() -> dict[str, Any]:
     events of every result, so an empty list means there is nothing to tell
     the user.
     """
-    return _get_service().check_all()
+    with _report_expected_errors():
+        return _get_service().check_all()
 
 
 @mcp.tool()
@@ -110,7 +129,8 @@ def price_history(product_id: int, days: int = 90) -> dict[str, Any]:
         product_id: Id from add_product or list_products.
         days: How many days back from now to include.
     """
-    return _get_service().price_history(product_id, days)
+    with _report_expected_errors():
+        return _get_service().price_history(product_id, days)
 
 
 @mcp.tool()
@@ -125,7 +145,8 @@ def remove_product(product_id: int) -> dict[str, Any]:
     Args:
         product_id: Id from add_product or list_products.
     """
-    return _get_service().remove_product(product_id)
+    with _report_expected_errors():
+        return _get_service().remove_product(product_id)
 
 
 @mcp.tool()
@@ -141,7 +162,8 @@ def resolve_product(query: str, limit: int = 5) -> dict[str, Any]:
         query: Product name, partial name or product code.
         limit: Maximum number of candidates to return.
     """
-    return _get_service().resolve_product(query, limit)
+    with _report_expected_errors():
+        return _get_service().resolve_product(query, limit)
 
 
 @mcp.tool()
@@ -160,11 +182,12 @@ def resolve_product_from_image(image_path: str, limit: int = 5) -> dict[str, Any
             fails with FileNotFoundError.
         limit: Maximum number of candidates to return.
     """
-    return _get_service().resolve_product_from_image(image_path, limit)
+    with _report_expected_errors():
+        return _get_service().resolve_product_from_image(image_path, limit)
 
 
 def main() -> None:
-    mcp.run()
+    mcp.run(transport="stdio")
 
 
 if __name__ == "__main__":
