@@ -1,4 +1,10 @@
-from retail_price_tracker_mcp.db import TrackerDB
+import os
+import sqlite3
+import stat
+import threading
+from contextlib import closing
+
+from retail_price_tracker_mcp.db import SCHEMA, TrackerDB
 from retail_price_tracker_mcp.models import CheckResult, Product
 
 
@@ -109,3 +115,68 @@ def test_record_history(tmp_path):
     )
     history = db.history(product.id or 0)
     assert history[0]["price"] == 590
+
+
+def _journal_mode(path):
+    with closing(sqlite3.connect(path)) as conn:
+        return conn.execute("PRAGMA journal_mode").fetchone()[0]
+
+
+def test_concurrent_first_open_of_a_new_database(tmp_path):
+    # The MCP server runs tools on worker threads and a cron job may start at
+    # the same time: several openers racing on a database that does not exist
+    # yet must all succeed. Before the fix ~20% of rounds hit "database is
+    # locked" while switching the new file to WAL, so 50 rounds fail reliably.
+    for round_no in range(50):
+        path = tmp_path / f"round{round_no}" / "tracker.db"
+        barrier = threading.Barrier(4)
+        errors: list[BaseException] = []
+
+        def open_db(path=path, barrier=barrier, errors=errors):
+            barrier.wait()
+            try:
+                TrackerDB(path).list_products()
+            except Exception as exc:  # noqa: BLE001 - collected for the assert
+                errors.append(exc)
+
+        threads = [threading.Thread(target=open_db) for _ in range(4)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        assert errors == [], f"round {round_no}: {errors!r}"
+        assert _journal_mode(path) == "wal"
+        assert list(path.parent.glob(".*")) == []  # no initialization leftovers
+
+
+def test_new_database_is_wal_with_sqlite_default_permissions(tmp_path):
+    # Building the file under a temporary name must not change the mode
+    # SQLite gives a file it creates itself: 0644 minus the umask.
+    path = tmp_path / "tracker.db"
+    TrackerDB(path)
+    assert _journal_mode(path) == "wal"
+    umask = os.umask(0)
+    os.umask(umask)
+    assert stat.S_IMODE(path.stat().st_mode) == 0o644 & ~umask
+
+
+def test_existing_empty_file_is_initialized_as_wal(tmp_path):
+    path = tmp_path / "tracker.db"
+    path.touch()
+    TrackerDB(path).list_products()
+    assert _journal_mode(path) == "wal"
+
+
+def test_existing_rollback_journal_database_switches_to_wal_and_keeps_rows(tmp_path):
+    path = tmp_path / "tracker.db"
+    with closing(sqlite3.connect(path)) as conn:
+        assert conn.execute("PRAGMA journal_mode=DELETE").fetchone()[0] == "delete"
+        conn.executescript(SCHEMA)
+        conn.execute(
+            "INSERT INTO products (url, adapter, created_at, updated_at) "
+            "VALUES ('static://kept', 'generic_static', 'x', 'x')"
+        )
+        conn.commit()
+    db = TrackerDB(path)
+    assert _journal_mode(path) == "wal"
+    assert [p.url for p in db.list_products()] == ["static://kept"]
