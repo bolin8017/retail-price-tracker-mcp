@@ -1,7 +1,7 @@
 ---
 name: retail-price-tracker
 description: Track retail product prices via the retail-price-tracker-mcp server; includes Hermes MCP setup and cron workflow.
-version: 0.1.0
+version: 0.2.0
 author: PolinLai
 license: MIT
 platforms: [linux, macos, windows]
