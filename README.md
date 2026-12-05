@@ -7,7 +7,7 @@
 
 The first adapter target is **UNIQLO Taiwan**. The project is intentionally adapter-based so future stores such as GU, MUJI, momo, or booksellers can be added without rewriting the tracking core.
 
-> Status: early scaffold / pre-alpha. The current UNIQLO adapter is conservative: it parses supported URLs and records products, but it does not fabricate live prices when a reliable public API is not available.
+> Status: pre-alpha. The UNIQLO Taiwan adapter reads current prices from the store's search endpoint and is deliberately conservative: when no product matches confidently, or the response cannot be read, it reports `unsupported_live_fetch` instead of recording a price.
 
 ## Features
 
@@ -64,9 +64,12 @@ no models are downloaded by default. Install it only when you need to resolve a
 product from a photo of a price label:
 
 ```bash
-uv pip install -e '.[ocr]'   # pulls in PaddleOCR
+uv sync --extra ocr   # pulls in PaddleOCR; add --extra dev to keep the test tools
 uv run retail-price-tracker resolve-image /path/to/label.jpg --limit 5
 ```
+
+When the server runs through `uvx` (see below), put the extra in the `--from`
+spec instead: `"retail-price-tracker-mcp[ocr] @ git+https://github.com/bolin8017/retail-price-tracker-mcp"`.
 
 The image is run through OCR locally, price/size-only lines are stripped, and the
 remaining text becomes a query for `resolve_product`. The project does not build a

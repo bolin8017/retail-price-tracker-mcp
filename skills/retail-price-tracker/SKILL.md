@@ -29,8 +29,7 @@ For local development:
 ```bash
 git clone https://github.com/bolin8017/retail-price-tracker-mcp.git
 cd retail-price-tracker-mcp
-uv venv
-uv pip install -e '.[dev]'
+uv sync --extra dev
 ```
 
 ## Hermes MCP config
@@ -78,7 +77,8 @@ Use the retail price tracker MCP tools to run check_all. If there are price drop
 - The `uniqlo_tw` adapter uses UNIQLO Taiwan's search endpoint for current prices.
   If it returns no match or errors, do not invent prices; surface the explicit event.
 - If the MCP tools are missing, verify `mcp_servers` config and restart Hermes.
-- `resolve_product_from_image` needs the optional `ocr` extra installed
-  (`uv pip install -e '.[ocr]'`); without it the tool returns a clear install error.
+- `resolve_product_from_image` needs the optional `ocr` extra: `uv sync --extra ocr`
+  in a local clone, or `"retail-price-tracker-mcp[ocr] @ git+https://github.com/bolin8017/retail-price-tracker-mcp"`
+  as the `uvx --from` spec. Without it the tool returns a clear install error.
   Do not invent OCR text, prices, or matches.
 - Use local SQLite paths under `Documents/Hermes/` for user-owned tracker data.
