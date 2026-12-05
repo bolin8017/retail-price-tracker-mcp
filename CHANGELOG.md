@@ -2,16 +2,22 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-05
+
+### Breaking
+
 - Requires the MCP Python SDK 2.x (`mcp>=2.0,<3`). The server was written
   against 1.x, and since `pyproject.toml` allowed any `mcp>=1.0`, a fresh
   `uvx` install resolved mcp 2.x and failed at import. Tools, their schemas and
   results are unchanged, and the server still negotiates older protocol
   versions with existing clients.
+
+### Fixes
+
 - Expected tool failures (unknown product id or URL, missing image, OCR extra
   not installed) still reach the model as their message; under mcp 2.x they
   would otherwise be reduced to a bare "Error executing tool". The CLI and the
   server now share one definition of which failures are expected.
-
 - UNIQLO checks never guess anymore: a search with no confident match returns
   `unsupported_live_fetch` instead of recording another product's price, and
   malformed API responses (non-JSON, unexpected shape) take the same safe path.
@@ -40,9 +46,17 @@
 - SQLite hygiene: foreign keys enforced, connections closed deterministically,
   `updated_at` uses the wall clock, and event rows describe their own
   transition instead of always storing prices.
-- Docs/CI: the skill's install-verification command now actually prints help,
-  `uv sync --extra dev` is the canonical dev setup matching CI's lockfile, and
-  CI measures coverage.
+
+### Supported platforms, CI and docs
+
+- Python 3.13 and 3.14 are supported and tested.
+- CI also tests the declared dependency range, not only the lockfile: the
+  newest releases (what a fresh `uvx` install gets) and the declared floors,
+  weekly as well as on every push, so an upstream break shows up without one.
+- The skill's install-verification command now actually prints help,
+  `uv sync --extra dev` is the canonical dev setup matching CI's lockfile, the
+  OCR extra is documented for both a local clone and `uvx`, and CI measures
+  coverage.
 
 ## 0.1.0 - 2026-07-23
 

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "retail-price-tracker-mcp"
-version = "0.1.0"
+dynamic = ["version"]
 description = "MCP server and Hermes skill for tracking retail product prices, starting with UNIQLO Taiwan."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -48,6 +48,10 @@ Issues = "https://github.com/bolin8017/retail-price-tracker-mcp/issues"
 [project.scripts]
 retail-price-tracker-mcp = "retail_price_tracker_mcp.server:main"
 retail-price-tracker = "retail_price_tracker_mcp.cli:main"
+
+[tool.hatch.version]
+# Single source: the server reports __version__ to MCP clients.
+path = "src/retail_price_tracker_mcp/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/retail_price_tracker_mcp"]
