@@ -21,6 +21,10 @@
   stored price baseline, fabricate fresh-looking history datapoints from stale
   prices, or mask restock detection. A missing UNIQLO `stock` field counts as
   no observation too (confirmed against a live API capture).
+- `sale_label` events are edge-triggered too: they fire when a sale label
+  appears or changes, not on every check while the sale lasts, so a cron job
+  that reports events no longer repeats the same sale every day. A failed
+  check in between does not count as the sale ending.
 - `below_target` and out-of-stock events are edge-triggered — they fire when
   the state is entered, not on every check while it persists, so cron
   summaries stay silent when nothing changed.
