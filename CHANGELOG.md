@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Requires the MCP Python SDK 2.x (`mcp>=2.0,<3`). The server was written
+  against 1.x, and since `pyproject.toml` allowed any `mcp>=1.0`, a fresh
+  `uvx` install resolved mcp 2.x and failed at import. Tools, their schemas and
+  results are unchanged, and the server still negotiates older protocol
+  versions with existing clients.
+- Expected tool failures (unknown product id or URL, missing image, OCR extra
+  not installed) still reach the model as their message; under mcp 2.x they
+  would otherwise be reduced to a bare "Error executing tool". The CLI and the
+  server now share one definition of which failures are expected.
+
 - UNIQLO checks never guess anymore: a search with no confident match returns
   `unsupported_live_fetch` instead of recording another product's price, and
   malformed API responses (non-JSON, unexpected shape) take the same safe path.

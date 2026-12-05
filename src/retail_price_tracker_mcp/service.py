@@ -10,6 +10,11 @@ from .db import TrackerDB
 from .models import Product, is_in_stock
 from .ocr import OCRProvider, default_ocr_provider, parse_price_hint, query_from_ocr
 
+# Failures the caller can act on (unknown product id or URL, missing image, OCR
+# extra not installed). Front ends report these as a message to whoever made
+# the call; anything else is a bug and keeps its traceback.
+EXPECTED_ERRORS: tuple[type[Exception], ...] = (ValueError, FileNotFoundError, RuntimeError)
+
 
 class TrackerService:
     def __init__(self, db: TrackerDB, ocr_provider: OCRProvider | None = None):

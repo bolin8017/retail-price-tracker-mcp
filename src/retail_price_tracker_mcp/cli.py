@@ -7,7 +7,7 @@ from typing import Any
 
 from .config import default_db_path
 from .db import TrackerDB
-from .service import TrackerService
+from .service import EXPECTED_ERRORS, TrackerService
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -61,9 +61,8 @@ def main() -> None:
     service = TrackerService(TrackerDB(default_db_path()))
     try:
         data = _dispatch(service, args)
-    # Expected user-facing failures (unknown id, missing image, OCR extra not
-    # installed) become concise stderr messages instead of tracebacks.
-    except (ValueError, FileNotFoundError, RuntimeError) as exc:
+    # Expected failures become concise stderr messages instead of tracebacks.
+    except EXPECTED_ERRORS as exc:
         print(f"error: {exc}", file=sys.stderr)
         raise SystemExit(1) from exc
     print(json.dumps(data, ensure_ascii=False, indent=2))
