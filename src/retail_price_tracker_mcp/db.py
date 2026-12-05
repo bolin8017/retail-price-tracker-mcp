@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
+import uuid
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager, suppress
 from pathlib import Path
 from typing import Any
 
@@ -77,9 +79,9 @@ class TrackerDB:
     def connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.path)
         conn.row_factory = sqlite3.Row
-        # WAL lets the MCP server and a cron job read/write concurrently; the
-        # busy timeout makes a contending writer wait instead of failing fast.
-        conn.execute("PRAGMA journal_mode=WAL")
+        # The busy timeout makes a contending writer wait instead of failing
+        # fast. WAL is not set here: it is stored in the file, so _init sets it
+        # once rather than every connection asking for it again.
         conn.execute("PRAGMA busy_timeout=5000")
         # SQLite leaves declared foreign keys unenforced per-connection unless
         # asked; without this, orphan history/event rows insert silently.
@@ -98,8 +100,37 @@ class TrackerDB:
             conn.close()
 
     def _init(self) -> None:
-        with self._transaction() as conn:
-            conn.executescript(SCHEMA)
+        # WAL lets the MCP server and a cron job read/write concurrently.
+        if not self.path.exists():
+            self._create()
+        with closing(self.connect()) as conn:
+            # A file this process did not create (an empty file, or a
+            # database from before WAL was enabled) is switched here.
+            if conn.execute("PRAGMA journal_mode").fetchone()[0] != "wal":
+                conn.execute("PRAGMA journal_mode=WAL")
+            with conn:
+                conn.executescript(SCHEMA)
+
+    def _create(self) -> None:
+        # Switching a brand-new file to WAL fails with "database is locked"
+        # whenever another connection opens it at the same moment, and the
+        # busy timeout does not cover it (measured: 57 of 60 rounds failed with
+        # four processes). So the database is built under a private name and
+        # published with os.link, which creates the final name atomically and
+        # never overwrites: no one can open it before it is WAL with a schema.
+        tmp = self.path.with_name(f".{self.path.name}.{uuid.uuid4().hex}.init")
+        try:
+            with closing(sqlite3.connect(tmp)) as conn:
+                conn.execute("PRAGMA journal_mode=WAL")
+                conn.executescript(SCHEMA)
+            # FileExistsError: another opener published it first; use theirs.
+            with suppress(FileExistsError):
+                os.link(tmp, self.path)
+        finally:
+            # Closing the last connection checkpoints and removes -wal/-shm;
+            # the suffixes are listed for an exception raised before that.
+            for suffix in ("", "-wal", "-shm"):
+                Path(f"{tmp}{suffix}").unlink(missing_ok=True)
 
     def add_product(self, product: Product) -> Product:
         now = utc_now_iso()

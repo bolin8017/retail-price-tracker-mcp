@@ -20,6 +20,9 @@
   measurements, and short product-name lines with CJK punctuation are kept.
 - CLI: new `check-all`, `history`, and `remove` subcommands; expected errors
   print concise messages instead of tracebacks.
+- Opening a database that does not exist yet from several processes or
+  threads at once no longer fails with "database is locked": the file is
+  built under a temporary name and published atomically, already in WAL mode.
 - SQLite hygiene: foreign keys enforced, connections closed deterministically,
   `updated_at` uses the wall clock, and event rows describe their own
   transition instead of always storing prices.
