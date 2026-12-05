@@ -59,6 +59,7 @@ class TrackerService:
         # persisted, so we can detect transitions such as a restock. Checks
         # that learned nothing (stock_status NULL) are skipped.
         previous_stock = self.db.last_stock_status(product_id)
+        previous_sale_label = self.db.last_sale_label(product_id)
         result = adapter.check(product)
         events = list(result.events)
         if (
@@ -90,7 +91,9 @@ class TrackerService:
             and not is_in_stock(result.stock_status)
         ):
             events.append({"event_type": "stock_status", "stock_status": result.stock_status})
-        if not product.notify_on_sale:
+        # The adapter reports a sale label on every check while it is shown;
+        # keep the event only when the label appears or changes.
+        if not product.notify_on_sale or result.sale_label == previous_sale_label:
             events = [event for event in events if event.get("event_type") != "sale_label"]
         result = type(result)(**{**asdict(result), "events": events})
         self.db.record_check(result)

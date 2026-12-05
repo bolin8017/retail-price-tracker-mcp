@@ -74,9 +74,9 @@ def check_product(product_id: int) -> dict[str, Any]:
     price, stock status and an "events" list. These events fire only when a
     state is entered, not on every check while it lasts: price_drop (lower
     than the last recorded price), below_target (crossed to at or under
-    target_price), restock, and stock_status (went out of stock). The store
-    adapter may also add sale_label, which is dropped when the product has
-    notify_on_sale off. An empty list means nothing to report.
+    target_price), restock, stock_status (went out of stock), and sale_label
+    (the store's sale label appeared or changed; dropped when the product has
+    notify_on_sale off). An empty list means nothing to report.
     Fails with "Product not found" for an unknown id.
 
     Args:

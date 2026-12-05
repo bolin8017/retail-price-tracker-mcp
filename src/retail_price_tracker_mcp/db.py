@@ -257,6 +257,25 @@ class TrackerDB:
             ).fetchone()
         return str(row["stock_status"]) if row else None
 
+    def last_sale_label(self, product_id: int) -> str | None:
+        """Sale label of the most recent check that observed the listing.
+
+        A failed check stores neither a price nor a label; skipping it keeps a
+        sale that spans the failure from reading as a fresh one.
+        """
+        with self._transaction() as conn:
+            row = conn.execute(
+                """
+                SELECT sale_label
+                FROM price_history
+                WHERE product_id = ? AND (price IS NOT NULL OR sale_label IS NOT NULL)
+                ORDER BY checked_at DESC, id DESC
+                LIMIT 1
+                """,
+                (product_id,),
+            ).fetchone()
+        return str(row["sale_label"]) if row and row["sale_label"] is not None else None
+
     def history(
         self,
         product_id: int,

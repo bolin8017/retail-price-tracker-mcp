@@ -243,3 +243,53 @@ def test_sale_event_kept_when_notify_on_sale_true(tmp_path, monkeypatch):
     product = service.add_product("stub://demo", notify_on_sale=True)
     first = service.check_product(product["id"])
     assert "sale_label" in _event_types(first)
+
+
+def _sale_result(price: int | None = 490, label: str | None = "sale") -> CheckResult:
+    events = [{"event_type": "sale_label", "label": label}] if label else []
+    return _result(price=price, sale_label=label, events=events)
+
+
+def test_sale_event_fires_only_when_label_appears(tmp_path, monkeypatch):
+    service = _service(tmp_path, [_sale_result(), _sale_result()], monkeypatch)
+    product = service.add_product("stub://demo")
+    first = service.check_product(product["id"])
+    second = service.check_product(product["id"])
+    assert "sale_label" in _event_types(first)
+    assert "sale_label" not in _event_types(second)
+
+
+def test_sale_event_refires_after_label_ends(tmp_path, monkeypatch):
+    service = _service(
+        tmp_path,
+        [_sale_result(), _sale_result(price=590, label=None), _sale_result()],
+        monkeypatch,
+    )
+    product = service.add_product("stub://demo")
+    service.check_product(product["id"])
+    service.check_product(product["id"])  # sale over
+    third = service.check_product(product["id"])
+    assert "sale_label" in _event_types(third)
+
+
+def test_sale_event_fires_when_label_changes(tmp_path, monkeypatch):
+    service = _service(
+        tmp_path, [_sale_result(label="sale"), _sale_result(label="期間限定")], monkeypatch
+    )
+    product = service.add_product("stub://demo")
+    service.check_product(product["id"])
+    second = service.check_product(product["id"])
+    assert "sale_label" in _event_types(second)
+
+
+def test_no_sale_event_across_a_failed_check(tmp_path, monkeypatch):
+    service = _service(
+        tmp_path,
+        [_sale_result(), _result(price=None, stock=None), _sale_result()],
+        monkeypatch,
+    )
+    product = service.add_product("stub://demo")
+    service.check_product(product["id"])
+    service.check_product(product["id"])  # failed observation, learned nothing
+    third = service.check_product(product["id"])
+    assert "sale_label" not in _event_types(third)
