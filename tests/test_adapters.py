@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 import httpx
+import pytest
 
 from retail_price_tracker_mcp.adapters.uniqlo_tw import (
     UniqloTwAdapter,
@@ -89,6 +90,66 @@ def test_uniqlo_tw_fetches_price_from_search_api(monkeypatch):
     assert result.name == "AIRism棉質寬版圓領T恤"
     assert result.sale_label == "sale"
     assert result.raw["origin_price"] == 590
+
+
+@pytest.mark.parametrize(
+    ("suffix", "wine_stock", "expected_price", "expected_listing"),
+    [
+        # The -000 listing is retired: the style's cheapest in-stock listing stands in.
+        ("000", "Y", 390, "u0000000055274"),
+        ("000", "N", 490, "u0000000055983"),
+        # A URL naming a listing that still exists is that listing.
+        ("052", "Y", 490, "u0000000055983"),
+    ],
+)
+def test_uniqlo_tw_prefers_own_listing_over_successor_naming_the_style(
+    monkeypatch, suffix, wine_stock, expected_price, expected_listing
+):
+    # Live capture (2026-12-22): style 486091 was split into clearance listings and
+    # its successor 491707 ranks first while still naming 486091 in its title.
+    listings = [
+        {
+            "productCode": "u0000000055441",
+            "code": "491707",
+            "omsProductCode": "491707000",
+            "productName": "女裝 棉質舒適九分褲 486091 / 482243 491707",
+            "minPrice": 790,
+            "originPrice": 790,
+            "stock": "Y",
+        },
+        {
+            "productCode": "u0000000055983",
+            "code": "486091",
+            "omsProductCode": "486091052",
+            "productName": "女裝 棉質舒適九分褲 482243 486091  特價商品",
+            "minPrice": 490,
+            "originPrice": 790,
+            "stock": "Y",
+        },
+        {
+            "productCode": "u0000000055274",
+            "code": "486091",
+            "omsProductCode": "486091051",
+            "productName": "女裝 棉質舒適九分褲 486091  特價商品",
+            "minPrice": 390,
+            "originPrice": 790,
+            "stock": wine_stock,
+        },
+    ]
+    monkeypatch.setattr(
+        httpx, "post", lambda *a, **k: FakeResponse({"resp": [{"productList": listings}]})
+    )
+    adapter = UniqloTwAdapter()
+    product = Product(
+        id=1,
+        url=f"https://www.uniqlo.com/tw/zh_TW/products/E486091-{suffix}",
+        adapter=adapter.name,
+    )
+    result = adapter.check(product)
+    assert result.current_price == expected_price
+    assert result.raw["matched_product_code"] == expected_listing
+    # The reported link opens the listing whose price is reported.
+    assert result.url.endswith(f"/product-detail.html?productCode={expected_listing}")
 
 
 def test_uniqlo_tw_does_not_fabricate_price_when_no_match(monkeypatch):

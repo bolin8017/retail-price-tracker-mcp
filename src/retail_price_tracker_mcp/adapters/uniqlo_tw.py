@@ -6,7 +6,7 @@ from urllib.parse import parse_qs, urlparse
 
 import httpx
 
-from retail_price_tracker_mcp.models import CheckResult, Product
+from retail_price_tracker_mcp.models import CheckResult, Product, is_in_stock
 
 UNIQLO_TW_HOSTS = {"www.uniqlo.com", "uniqlo.com"}
 UNIQLO_TW_SEARCH_URL = "https://d.uniqlo.com/tw/p/search/products/by-description"
@@ -76,7 +76,9 @@ class UniqloTwAdapter:
         return CheckResult(
             product_id=product.id or 0,
             name=product.name or _clean_product_name(candidate),
-            url=product.url,
+            # The match can be another listing than the tracked URL's, and the site
+            # answers 404 for /products/ URLs: link the listing the price is from.
+            url=_listing_url(str(candidate.get("productCode") or "")),
             adapter=self.name,
             current_price=current_price,
             currency=product.currency,
@@ -173,6 +175,17 @@ def _best_match(products: list[dict[str, Any]], code: str) -> dict[str, Any] | N
         product_code = str(product.get("productCode") or "").lower()
         if product_code and product_code in {normalized, search_code}:
             return product
+    # UNIQLO splits a style into one listing per pubSuffix (clearance colors get
+    # their own) and retires the original. The URL's own listing wins while it exists.
+    listing_code = normalized.removeprefix("e").replace("-", "")
+    for product in products:
+        if str(product.get("omsProductCode") or "").lower() == listing_code:
+            return product
+    same_style = [p for p in products if str(p.get("code") or "").lower() == search_code]
+    if same_style:
+        return min(same_style, key=_in_stock_then_cheapest)
+    # Last resort: a merged or successor listing that still names this style. Its
+    # title must not outrank a listing sold under the style's own code.
     for product in products:
         haystack = " ".join(
             str(product.get(key) or "")
@@ -183,6 +196,14 @@ def _best_match(products: list[dict[str, Any]], code: str) -> dict[str, Any] | N
     # No confident match. Guessing (e.g. returning the first fuzzy search hit)
     # would record another product's price as this one's — never do that.
     return None
+
+
+def _in_stock_then_cheapest(product: dict[str, Any]) -> tuple[bool, float]:
+    price = _coerce_int(product.get("minPrice"))
+    return (
+        not is_in_stock(str(product.get("stock") or "")),
+        float("inf") if price is None else price,
+    )
 
 
 def _coerce_int(value: Any) -> int | None:
@@ -225,13 +246,17 @@ def _style_code(product: dict[str, Any]) -> str | None:
     return match.group(1) if match else None
 
 
+def _listing_url(product_code: str) -> str:
+    return f"https://www.uniqlo.com/tw/zh_TW/product-detail.html?productCode={product_code}"
+
+
 def _candidate_url(product: dict[str, Any], product_code: str) -> str:
     # Prefer a URL whose code is searchable, so check_product can re-fetch it.
     style_code = _style_code(product)
     if style_code:
         pub_suffix = str(product.get("pubSuffix") or "000")
         return f"https://www.uniqlo.com/tw/zh_TW/products/E{style_code}-{pub_suffix}"
-    return f"https://www.uniqlo.com/tw/zh_TW/product-detail.html?productCode={product_code}"
+    return _listing_url(product_code)
 
 
 def _candidate_from_product(product: dict[str, Any]) -> dict[str, Any]:
