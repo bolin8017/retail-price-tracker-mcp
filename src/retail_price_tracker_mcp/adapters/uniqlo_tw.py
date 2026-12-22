@@ -176,11 +176,8 @@ def _best_match(products: list[dict[str, Any]], code: str) -> dict[str, Any] | N
         if product_code and product_code in {normalized, search_code}:
             return product
     # UNIQLO splits a style into one listing per pubSuffix (clearance colors get
-    # their own) and retires the original. The URL's own listing wins while it exists.
-    listing_code = normalized.removeprefix("e").replace("-", "")
-    for product in products:
-        if str(product.get("omsProductCode") or "").lower() == listing_code:
-            return product
+    # their own) and may retire the original. Track the style, not the suffix, so a
+    # clearance is seen while the original still sells at full price.
     same_style = [p for p in products if str(p.get("code") or "").lower() == search_code]
     if same_style:
         return min(same_style, key=_in_stock_then_cheapest)

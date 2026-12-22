@@ -22,9 +22,10 @@ POST https://d.uniqlo.com/tw/p/search/products/by-description
 ```
 
 It extracts a query from a UNIQLO URL, such as `E475355-000`, `u0000000053128`,
-`productCode=...`, or `pid=...`, then matches the returned `productList`: the URL's
-own listing first, then the cheapest in-stock listing sold under the same style
-code, then a merged or successor listing that names the style in its title.
+`productCode=...`, or `pid=...`, then matches the returned `productList`: an exact
+internal product code first, then the cheapest in-stock listing sold under the
+same style code whatever its suffix, then a merged or successor listing that names
+the style in its title.
 
 The adapter supports both checking known product URLs and resolving candidates
 from names/OCR text/product codes. It records:
