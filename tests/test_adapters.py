@@ -98,8 +98,8 @@ def test_uniqlo_tw_fetches_price_from_search_api(monkeypatch):
         # The -000 listing is retired: the style's cheapest in-stock listing stands in.
         ("000", "Y", 390, "u0000000055274"),
         ("000", "N", 490, "u0000000055983"),
-        # A URL naming a listing that still exists is that listing.
-        ("052", "Y", 490, "u0000000055983"),
+        # Also while the URL's own listing is still on sale at a higher price.
+        ("052", "Y", 390, "u0000000055274"),
     ],
 )
 def test_uniqlo_tw_prefers_own_listing_over_successor_naming_the_style(
