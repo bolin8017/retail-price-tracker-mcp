@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Fixes
+
+- UNIQLO checks follow the tracked style when its listing is split up or
+  retired. A successor listing that only mentions the style code in its title no
+  longer wins over the style's own (often clearance) listings; among those, the
+  cheapest one in stock is reported.
+- The `url` in a UNIQLO check result opens the listing the price came from,
+  instead of the stored `/products/` URL, which the site answers with a 404.
+
 ## 0.2.0 - 2026-12-05
 
 ### Breaking
